@@ -8,8 +8,17 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 
+#include <vector>
+#include <memory>
+#include <algorithm>
+
+#include "client.h"
+#include "handler/handler.h"
+#include "data/data.h"
+
 int main(int argc, char **argv)
 {
+
   // Flush after every std::cout / std::cerr
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
@@ -56,11 +65,27 @@ int main(int argc, char **argv)
   std::cout << "Logs from your program will appear here!\n";
 
   // Uncomment the code below to pass the first stage
-  //
-  // accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-  // std::cout << "Client connected\n";
-  //
-  // close(server_fd);
+
+  std::vector<std::unique_ptr<Client>> clients;
+  auto manager = std::make_shared<Handler>();
+  auto database = std::make_shared<Data>();
+  while (true)
+  {
+    auto client_fd = accept(server_fd, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
+    std::cout << "Client connected: " << client_fd << std::endl;
+
+    if (client_fd <= 0)
+    {
+      break;
+    }
+    clients.emplace_back(std::make_unique<Client>(client_fd, manager, database));
+
+    clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto &client)
+                                 { return client->Getdone(); }),
+                  clients.end());
+  }
+
+  close(server_fd);
 
   return 0;
 }
